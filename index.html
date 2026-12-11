@@ -444,18 +444,32 @@ window.XL={open,clone,save,serial,serialOf,colStr,colNum,norm};
 
 </script>
 <script>
-/* 구글 앱스 스크립트 연결부 (독립 전체화면 PWA HTTP POST 모드 + Apps Script 내부 호환) */
+/* 구글 앱스 스크립트 보안 API 연결부 (GitHub Pages 독립 PWA + POST 본문 비밀 토큰 인증) */
 (function(){
-const DEFAULT_GAS_URL='https://script.google.com/macros/s/AKfycbyoNkF5-bPQxx8uWNvdCM8eGJyiQqs0c1wdqszVku2cbwSted2-KIJwop5B2MwD4zUy/exec';
+const DEFAULT_GAS_URL='';
+const MIN_TOKEN_LEN=32;
 const K_URL='spv:gas_url',K_TOK='spv:auth_token';
 const getUrl=()=>{try{return (localStorage.getItem(K_URL)||'').trim()||DEFAULT_GAS_URL}catch{return DEFAULT_GAS_URL}};
-const getTok=()=>{try{return localStorage.getItem(K_TOK)||''}catch{return ''}};
-const setTok=t=>{try{if(t)localStorage.setItem(K_TOK,t);else localStorage.removeItem(K_TOK)}catch{}};
+const setUrl=u=>{try{if(u)localStorage.setItem(K_URL,u.trim());else localStorage.removeItem(K_URL)}catch{}};
+const getTok=()=>{try{return (localStorage.getItem(K_TOK)||'').trim()}catch{return ''}};
+const setTok=t=>{try{if(t)localStorage.setItem(K_TOK,t.trim());else localStorage.removeItem(K_TOK)}catch{}};
 const isNativeGas=!!(window.google&&window.google.script&&window.google.script.run);
 
 const _origFetch=window.fetch.bind(window);
 let authResolve=null;
 let authWaitPromise=null;
+
+function genRandomToken(){
+  const buf=new Uint8Array(32);
+  crypto.getRandomValues(buf);
+  let bin='';
+  for(let i=0;i<buf.length;i++)bin+=String.fromCharCode(buf[i]);
+  return btoa(bin).replace(/\+/g,'-').replace(/[/]/g,'_').replace(/=+$/,'');
+}
+
+function isValidGasUrl(u){
+  return /^https:[/][/]script\.google\.com[/]macros[/]s[/][A-Za-z0-9_-]+[/]exec$/.test(String(u||'').trim());
+}
 
 function showAuthGate(errMsg){
   let gate=document.getElementById('gasAuthGate');
@@ -463,84 +477,126 @@ function showAuthGate(errMsg){
     gate=document.createElement('div');
     gate.id='gasAuthGate';
     gate.innerHTML=`<style>
-      #gasAuthGate{position:fixed;inset:0;z-index:999;background:var(--bg,#111318);color:var(--ink,#e8eaf0);display:grid;place-items:center;padding:20px}
-      #gasAuthGate .ac{background:var(--card,#1a1d24);border:1px solid var(--line,#2c313b);border-radius:18px;padding:26px 22px;width:100%;max-width:380px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
+      #gasAuthGate{position:fixed;inset:0;z-index:999;background:var(--bg,#111318);color:var(--ink,#e8eaf0);display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+      #gasAuthGate .ac{background:var(--card,#1a1d24);border:1px solid var(--line,#2c313b);border-radius:18px;padding:24px 20px;width:100%;max-width:410px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
       #gasAuthGate h2{margin:0;font-size:21px;letter-spacing:-.02em}
-      #gasAuthGate p{margin:4px 0 16px;font-size:13.5px;color:var(--mut,#9aa2b1)}
-      #gasAuthGate .ai{width:100%;height:46px;border-radius:11px;border:1px solid var(--line,#2c313b);background:var(--bg,#111318);color:inherit;padding:0 13px;font-size:16px}
-      #gasAuthGate .ab{margin-top:10px;width:100%;height:46px;border-radius:11px;border:0;background:var(--pri,#1e2a4a);color:var(--pri-ink,#fff);font-size:15.5px;font-weight:800;cursor:pointer}
+      #gasAuthGate p{margin:4px 0 0;font-size:13.5px;color:var(--mut,#9aa2b1)}
+      #gasAuthGate label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--mut,#9aa2b1)}
+      #gasAuthGate .row-in{display:flex;gap:6px;margin-top:5px}
+      #gasAuthGate .ai{width:100%;height:46px;border-radius:11px;border:1px solid var(--line,#2c313b);background:var(--bg,#111318);color:inherit;padding:0 12px;font-size:16px}
+      #gasAuthGate .eye{flex:none;width:46px;height:46px;border-radius:11px;border:1px solid var(--line,#2c313b);background:var(--bg,#111318);color:inherit;font-size:17px}
+      #gasAuthGate .ab{margin-top:14px;width:100%;height:48px;border-radius:11px;border:0;background:var(--pri,#c9d4ff);color:var(--pri-ink,#111318);font-size:15.5px;font-weight:800;cursor:pointer}
       #gasAuthGate .ab:disabled{opacity:.55;cursor:default}
-      #gasAuthGate .ae{margin-top:10px;font-size:13px;font-weight:600;color:var(--ros,#ff8aa5);min-height:18px}
-      #gasAuthGate details{margin-top:12px;font-size:12.5px;color:var(--mut,#9aa2b1)}
-      #gasAuthGate details input{margin-top:6px;width:100%;border-radius:8px;border:1px solid var(--line,#2c313b);background:var(--bg,#111318);color:inherit;padding:7px 9px;font-size:12.5px}
+      #gasAuthGate .ae{margin-top:10px;font-size:13px;font-weight:600;color:var(--ros,#ff8aa5);min-height:18px;line-height:1.45}
+      #gasAuthGate .hint{margin-top:10px;font-size:12px;color:var(--mut,#9aa2b1);line-height:1.5}
     </style>
     <div class="ac">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
         <img src="icon-192.png" alt="" onerror="this.style.display='none'" style="width:42px;height:42px;border-radius:10px">
-        <div><h2>사업장 방문 현황</h2><p style="margin:2px 0 0">개인 전용 · 최초 1회 비밀번호 확인</p></div>
+        <div><h2>사업장 방문 현황</h2><p>개인 전용 · 이 기기에만 비밀 토큰 저장</p></div>
       </div>
-      <form id="gasLoginForm" style="margin-top:14px">
-        <input id="gasPassIn" class="ai" type="password" inputmode="text" autocomplete="current-password" placeholder="접속 비밀번호 입력" required>
-        <button id="gasLoginBtn" class="ab" type="submit">잠금 해제</button>
+      <form id="gasLoginForm">
+        <div id="gasUrlWrap">
+          <label for="gasUrlIn">Apps Script API 주소 (/exec)</label>
+          <input id="gasUrlIn" class="ai" style="margin-top:5px;font-size:13.5px" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" required>
+        </div>
+        <label for="gasPassIn">비밀 토큰 (32자 이상)</label>
+        <div class="row-in">
+          <input id="gasPassIn" class="ai" type="password" autocomplete="current-password" spellcheck="false" placeholder="32자 이상 비밀 토큰 붙여넣기" required>
+          <button type="button" class="eye" id="gasEyeBtn" aria-label="토큰 보기">👁</button>
+        </div>
+        <button id="gasLoginBtn" class="ab" type="submit">연결 및 잠금 해제</button>
         <div id="gasAuthErr" class="ae"></div>
-        <details>
-          <summary style="cursor:pointer">서버 연결 주소 설정</summary>
-          <input id="gasUrlIn" type="url" value="">
-        </details>
+        <div class="hint">토큰은 서버(Script Properties)와 이 기기(localStorage)에만 저장되며, URL 주소에는 절대 포함되지 않습니다.</div>
       </form>
     </div>`;
     document.body.appendChild(gate);
-    gate.querySelector('#gasUrlIn').value=getUrl();
+    gate.querySelector('#gasEyeBtn').addEventListener('click',()=>{
+      const inp=gate.querySelector('#gasPassIn');
+      inp.type=inp.type==='password'?'text':'password';
+    });
     gate.querySelector('#gasLoginForm').addEventListener('submit',async ev=>{
       ev.preventDefault();
       const btn=gate.querySelector('#gasLoginBtn'),errEl=gate.querySelector('#gasAuthErr');
-      const pass=gate.querySelector('#gasPassIn').value.trim();
-      const customUrl=gate.querySelector('#gasUrlIn').value.trim();
-      if(customUrl){try{localStorage.setItem(K_URL,customUrl)}catch{}}
-      if(!pass)return;
-      btn.disabled=true;btn.textContent='확인 중…';errEl.textContent='';
+      const url=gate.querySelector('#gasUrlIn').value.trim();
+      const tok=gate.querySelector('#gasPassIn').value.trim();
+      errEl.textContent='';
+      if(!isValidGasUrl(url)){
+        errEl.textContent='Apps Script 웹앱 주소(https://script.google.com/macros/s/.../exec)를 정확히 입력해 주세요.';
+        return;
+      }
+      if(tok.length<MIN_TOKEN_LEN){
+        errEl.textContent='비밀 토큰은 32자 이상이어야 합니다. (현재 '+tok.length+'자)';
+        return;
+      }
+      if(/\s/.test(tok)){
+        errEl.textContent='토큰에 공백이나 줄바꿈이 들어 있습니다. 다시 확인해 주세요.';
+        return;
+      }
+      btn.disabled=true;btn.textContent='토큰 확인 중…';
       try{
-        const r=await postGas('api_login',[pass],'');
-        if(r&&r.token){
-          setTok(r.token);
+        const r=await postGas('api_verify',[],tok,url,true);
+        if(r&&r.verified){
+          setUrl(url);
+          setTok(tok);
           gate.classList.add('hidden');
           gate.querySelector('#gasPassIn').value='';
+          gate.querySelector('#gasPassIn').type='password';
           if(authResolve){const fn=authResolve;authResolve=null;authWaitPromise=null;fn()}
           sync().catch(()=>{});
           window.gasAIRefresh().catch(()=>{});
+        }else{
+          errEl.textContent='서버 확인에 실패했습니다.';
         }
       }catch(e){
-        const m=String(e?.message||e?.code||'');
-        errEl.textContent=m.includes('LOCKED')?'비밀번호 5회 오류로 10분간 잠겼습니다.':m.includes('WRONG_PASS')?'비밀번호가 맞지 않습니다.':'서버 연결 오류 ('+m+') — 배포 설정(모든 사용자)을 확인해 주세요.';
+        const c=String(e?.code||'');
+        const m=String(e?.message||'');
+        if(c==='LOCKED')errEl.textContent='토큰 5회 오류로 10분간 잠겼습니다. 잠시 후 다시 시도해 주세요.';
+        else if(c==='AUTH_REQUIRED')errEl.textContent='비밀 토큰이 맞지 않습니다.';
+        else if(c==='SERVER_NOT_CONFIGURED')errEl.textContent='Apps Script [프로젝트 설정 → 스크립트 속성]에 API_TOKEN(32자 이상)을 먼저 등록해 주세요.';
+        else if(c==='NOT_JSON')errEl.textContent=m;
+        else errEl.textContent='서버 연결 실패 ('+(m||c)+') — 배포 설정(실행: 나 / 액세스: 모든 사용자)과 주소를 확인해 주세요.';
       }finally{
-        btn.disabled=false;btn.textContent='잠금 해제';
+        btn.disabled=false;btn.textContent='연결 및 잠금 해제';
       }
     });
   }
+  gate.querySelector('#gasUrlIn').value=getUrl();
   gate.classList.remove('hidden');
   const errEl=gate.querySelector('#gasAuthErr');
-  if(errEl&&errMsg)errEl.textContent=errMsg;
-  setTimeout(()=>gate.querySelector('#gasPassIn')?.focus(),50);
+  if(errEl)errEl.textContent=errMsg||'';
+  setTimeout(()=>{
+    const target=getUrl()?gate.querySelector('#gasPassIn'):gate.querySelector('#gasUrlIn');
+    target?.focus();
+  },50);
   if(!authWaitPromise)authWaitPromise=new Promise(r=>{authResolve=r});
   return authWaitPromise;
 }
 
-async function postGas(fn,args,tok){
-  const res=await _origFetch(getUrl(),{
+async function postGas(fn,args,tok,overrideUrl,noReauth){
+  const targetUrl=(overrideUrl||getUrl()).trim();
+  if(!targetUrl)throw{code:'NO_URL',message:'API 서버 주소가 설정되지 않았습니다.'};
+  const res=await _origFetch(targetUrl,{
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
     body:JSON.stringify({token:tok,fn,args}),
     redirect:'follow'
   });
   if(!res.ok)throw{code:'upstream_error',message:'HTTP '+res.status};
-  const j=await res.json();
+  const text=await res.text();
+  let j;
+  try{j=JSON.parse(text)}catch{
+    throw{code:'NOT_JSON',message:'서버가 JSON 대신 로그인 화면을 반환했습니다. Apps Script 배포에서 액세스를 [모든 사용자]로 설정했는지 확인해 주세요.'};
+  }
   if(!j||!j.ok){
-    if(j&&j.code==='AUTH_REQUIRED'){
-      setTok('');
-      await showAuthGate('다시 로그인해 주세요.');
+    const code=j?.code||'upstream_error';
+    if(!noReauth&&(code==='AUTH_REQUIRED'||code==='SERVER_NOT_CONFIGURED'||code==='LOCKED')){
+      if(code==='AUTH_REQUIRED')setTok('');
+      const msg=code==='LOCKED'?'토큰 5회 오류로 10분간 잠겼습니다.':code==='SERVER_NOT_CONFIGURED'?'서버에 API_TOKEN(32자 이상)이 설정되지 않았습니다.':'토큰이 변경되었거나 유효하지 않습니다. 다시 입력해 주세요.';
+      await showAuthGate(msg);
       return postGas(fn,args,getTok());
     }
-    throw{code:j?.code||'upstream_error',message:String(j?.error||'서버 오류')};
+    throw{code,message:String(j?.error||code)};
   }
   return j.result;
 }
@@ -549,7 +605,7 @@ const run=async(fn,...a)=>{
   if(isNativeGas){
     return new Promise((res,rej)=>{google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej({code:'upstream_error',message:String(e&&e.message||e)}))[fn](...a)});
   }
-  if(!getTok()&&fn!=='api_login'){
+  if(!getTok()||!getUrl()){
     await showAuthGate('');
   }
   return postGas(fn,a,getTok());
@@ -559,12 +615,13 @@ window.gasRun=run;
 const toB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
 window.gasB64=toB64;
 const fromB64=(b,type)=>{const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})};
-/* 첨부파일 */
+
+/* 첨부파일 (토큰 검증 후 POST로만 조회 · 드라이브 링크 공개 안 함) */
 const cache=new Map();
 function blobOf(id){if(cache.has(id))return cache.get(id);const p=run('api_getFile',id).then(o=>fromB64(o.b64,o.type));cache.set(id,p);p.catch(()=>cache.delete(id));return p}
 const urls=new Map();
 window.blobURL=async id=>{if(urls.has(id))return urls.get(id);const u=URL.createObjectURL(await blobOf(id));urls.set(id,u);return u};
-window.fetch=(u,o)=>{const m=/\/_blob\/([\w-]+)/.exec(String(u));if(m)return blobOf(m[1]).then(b=>new Response(b),()=>new Response('',{status:404}));return _origFetch(u,o)};
+window.fetch=(u,o)=>{const m=/[/]_blob[/]([\w-]+)/.exec(String(u));if(m)return blobOf(m[1]).then(b=>new Response(b),()=>new Response('',{status:404}));return _origFetch(u,o)};
 const hyd=()=>{for(const img of document.querySelectorAll('img[data-blob]:not([data-h])')){img.dataset.h='1';blobURL(img.dataset.blob).then(u=>{img.src=u}).catch(()=>{})}};
 new MutationObserver(hyd).observe(document.documentElement,{childList:true,subtree:true});
 
@@ -574,10 +631,23 @@ const emit=()=>{for(const f of subs){try{f()}catch(e){console.error(e)}}};
 const take=r=>{if(r&&r.docs){st={ver:r.ver,docs:r.docs};emit()}else if(r&&typeof r.ver==='number')st.ver=r.ver};
 let syncing=null;
 function sync(){if(syncing)return syncing;syncing=run('api_sync',st.ver).then(take).finally(()=>{syncing=null});return syncing}
-const ready=(async()=>{if(!isNativeGas&&!getTok())await showAuthGate('');return sync().catch(()=>{})})();
-setInterval(()=>{if(!document.hidden&&(isNativeGas||getTok()))sync().catch(()=>{})},15000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(isNativeGas||getTok()))sync().catch(()=>{})});
+const ready=(async()=>{if(!isNativeGas&&(!getTok()||!getUrl()))await showAuthGate('');return sync().catch(()=>{})})();
+setInterval(()=>{if(!document.hidden&&(isNativeGas||(getTok()&&getUrl())))sync().catch(()=>{})},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(isNativeGas||(getTok()&&getUrl())))sync().catch(()=>{})});
 window.gasSync=()=>sync();
+
+function logoutDevice(){
+  setTok('');
+  st={ver:-1,docs:{}};
+  emit();
+  for(const u of urls.values()){try{URL.revokeObjectURL(u)}catch{}}
+  urls.clear();
+  cache.clear();
+  ai={hasKey:false};
+  window.dispatchEvent(new Event('gas-ai-ready'));
+  showAuthGate('이 기기에서 로그아웃되었습니다. 계속하려면 비밀 토큰을 입력해 주세요.');
+}
+
 const snap=p=>({id:p.split('/').pop(),exists:Object.prototype.hasOwnProperty.call(st.docs,p),data:()=>st.docs[p],metadata:{fromCache:false,hasPendingWrites:false}});
 const db={
   collection(c){return{onSnapshot(next){const f=()=>{const docs=Object.keys(st.docs).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).sort().map(snap);next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]})};subs.add(f);ready.then(f);return()=>subs.delete(f)}}},
@@ -587,14 +657,16 @@ const db={
     update:async d=>{const cur=st.docs[p];if(!cur)throw{code:'invalid_argument'};const n={...cur,...d};const j=JSON.stringify(n);st.docs[p]=JSON.parse(j);take(await run('api_set',p,j,st.ver))},
     delete:async()=>{delete st.docs[p];take(await run('api_del',p,st.ver))},
     onSnapshot(next){const f=()=>next(snap(p));subs.add(f);ready.then(f);return()=>subs.delete(f)}}}};
+
 /* 파일 올리기 */
 const assets={
   upload:async(blob,opts)=>{const type=(opts&&opts.type)||blob.type||'application/octet-stream';const r=await run('api_upload',await toB64(blob),type,blob.name||'file');return{id:r.id,url:'/_blob/'+r.id,sizeBytes:r.sizeBytes,contentType:r.contentType||type}},
-  delete:async id=>({deleted:await run('api_delFile',String(id).replace(/^.*\/_blob[/]/,''))}),
+  delete:async id=>({deleted:await run('api_delFile',String(id).replace(/^.*[/]_blob[/]/,''))}),
   list:async()=>({assets:[],usage:{}})};
+
 /* AI: Gemini */
 let ai={hasKey:false};
-const aiReady=(async()=>{if(!isNativeGas&&!getTok())await ready;return run('api_aiStatus').then(r=>{ai=r;window.dispatchEvent(new Event('gas-ai-ready'))}).catch(()=>{})})();
+const aiReady=(async()=>{if(!isNativeGas&&(!getTok()||!getUrl()))await ready;return run('api_aiStatus').then(r=>{ai=r;window.dispatchEvent(new Event('gas-ai-ready'))}).catch(()=>{})})();
 window.gasAI=()=>ai;window.gasAIRefresh=()=>run('api_aiStatus').then(r=>{ai=r;window.dispatchEvent(new Event('gas-ai-ready'));return r});
 const aiErr=e=>{const m=String(e?.message||'');if(m.includes('NO_KEY'))return{code:'not_granted',message:'Gemini 키가 없어요'};if(m.includes('RATE'))return{code:'rate_limited',message:m};if(m.includes('EMPTY'))return{code:'empty_completion',message:m};return{code:'upstream_error',message:m}};
 async function ask(input,opts,json){const prompt=typeof input==='string'?input:input.map(t=>t.content).join('\n\n');let imgs=[];if(opts&&opts.images){const l=opts.images instanceof Blob?[opts.images]:[...opts.images];for(const b of l){const cleanType=String(b.type||'image/jpeg').split(';')[0].trim()||'image/jpeg';imgs.push({type:cleanType,b64:await toB64(b)})}}
@@ -603,6 +675,7 @@ function parseJSON(t){try{return JSON.parse(t)}catch{}const f=/```(?:json)?\s*([
 const sample=Object.assign(async(input,opts)=>{const text=await ask(input,opts,false);opts?.onText?.({text,delta:text});return{text,truncated:false,modelTierApplied:'default'}},{
   json:async(input,opts)=>parseJSON(await ask(input,opts,true)),
   limits:async()=>{await aiReady;return ai.hasKey?{maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp','image/gif','audio/webm','audio/mp4','audio/mpeg','audio/wav','audio/ogg','audio/aac']}}:{maxPromptBytes:262144}}});
+
 /* 내려받기 */
 const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data]);
   try{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;a.target='_blank';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000)}catch{}
@@ -611,14 +684,70 @@ const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?d
 const user={isOwner:async()=>true,canEdit:async()=>true,can:async()=>true,id:async()=>'me'};
 window.claude={use:async n=>({db,assets,sample,downloads,user})[n]||null};
 
-/* 설정: 접속 보안 · Gemini 키 · 백업 가져오기 */
-window.extSettings=()=>{const a=ai;return `<h3 style="margin:22px 0 6px">접속 보안 (비밀번호 변경 · 잠금)</h3><p style="margin:0 0 8px;color:var(--mut);font-size:14.5px">한 번 잠금을 해제한 기기는 자동으로 로그인 상태가 유지됩니다. 비밀번호를 바꾸면 다른 기기에서도 새 비밀번호를 다시 입력해야 합니다.</p><div class="inl"><input class="in" id="curPw" type="password" placeholder="현재 비밀번호" style="max-width:170px"><input class="in" id="newPw" type="password" placeholder="새 비밀번호 (4자리 이상)" style="max-width:210px"><button class="btn pri" data-x="chgPw">비밀번호 변경</button><button class="btn" data-x="lockNow">이 기기 잠그기</button></div>
+/* 설정: 접속 보안(토큰 바꾸기·로그아웃) · Gemini 키 · 백업 가져오기 */
+function escAttr(s){return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+window.extSettings=()=>{const a=ai;const curUrl=getUrl();return `<h3 style="margin:22px 0 6px">접속 보안 (비밀 토큰 관리)</h3>
+<p style="margin:0 0 8px;color:var(--mut);font-size:14px">토큰을 바꾸면 서버(Apps Script Script Properties)와 이 기기가 함께 새 토큰으로 교체되며, 다른 기기는 새 토큰을 다시 입력해야 합니다. 바꾸기 전에 새 토큰을 꼭 복사해서 안전한 곳에 보관하세요.</p>
+<div class="inl" style="gap:6px">
+  <input class="in" id="newTok" type="password" autocomplete="off" spellcheck="false" placeholder="새 비밀 토큰 (32자 이상)" style="flex:1 1 260px">
+  <button class="btn sm" data-x="genTok">🎲 32자 무작위 생성</button>
+  <button class="btn sm" data-x="copyTok">📋 복사</button>
+  <button class="btn pri" data-x="chgTok">토큰 바꾸기</button>
+</div>
+<div class="inl" style="margin-top:10px;gap:8px">
+  <button class="btn" style="color:var(--ros);border-color:var(--ros)" data-x="logoutDevice">이 기기에서 로그아웃 (토큰 삭제)</button>
+</div>
+<details style="margin-top:10px;font-size:13px;color:var(--mut)">
+  <summary style="cursor:pointer">API 서버 주소 확인·변경</summary>
+  <div class="inl" style="margin-top:6px;gap:6px">
+    <input class="in" id="cfgGasUrl" type="url" spellcheck="false" value="${escAttr(curUrl)}" style="flex:1 1 260px;font-size:13px">
+    <button class="btn sm" data-x="saveUrl">주소 저장</button>
+  </div>
+</details>
 <h3 style="margin:22px 0 6px">AI 분석 (Gemini)</h3><p style="margin:0 0 8px;color:var(--mut);font-size:14.5px">영수증·문서 읽기와 첨부파일 글자 추출, AI 음성 명령은 구글 Gemini가 합니다. <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a> 에서 무료 키를 만들어 붙여넣으세요.</p><div class="inl"><input class="in" id="gKey" type="password" autocomplete="off" placeholder="${a.hasKey?'키가 저장되어 있어요 (바꾸려면 새 키 입력)':'Gemini API 키'}" style="max-width:420px"><button class="btn pri" data-x="saveKey">저장</button>${a.hasKey?'<button class="btn" data-x="delKey">키 지우기</button>':''}</div><div style="font-size:13px;margin-top:6px;color:${a.hasKey?'var(--emr)':'var(--ros)'}">${a.hasKey?'✓ AI 분석·음성 명령 사용 가능'+(a.model?' · '+a.model:''):'키가 없어 AI 분석이 꺼져 있어요'}</div>
 <h3 style="margin:22px 0 6px">백업 가져오기</h3><p style="margin:0 0 8px;color:var(--mut);font-size:14.5px">'전체 백업'으로 받은 ZIP 파일을 넣으면 현장·방문 기록·메모장·경비·방문계획·첨부파일·엑셀 양식을 모두 가져옵니다.</p><label class="btn pri" style="cursor:pointer">${window.gasImportMsg?'가져오는 중…':'백업 ZIP 선택'}<input type="file" accept=".zip" hidden data-x="importZip"></label>${window.gasImportMsg?`<div class="msg">${window.gasImportMsg}</div>`:''}
 <p style="margin:14px 0 0;font-size:13px;color:var(--mut)">기록은 내 구글 드라이브의 '사업장방문현황' 폴더에 저장되고, 하루 한 번 '자동백업' 폴더에 사본이 남습니다.</p>`};
+
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(!b||b.tagName==='INPUT')return;
-  if(b.dataset.x==='chgPw'){const c=document.getElementById('curPw').value.trim(),n=document.getElementById('newPw').value.trim();if(!c||!n){alertMsg('현재 비밀번호와 새 비밀번호를 입력해 주세요.');return}b.disabled=true;try{const r=await run('api_changePass',c,n);if(r&&r.token)setTok(r.token);document.getElementById('curPw').value='';document.getElementById('newPw').value='';alertMsg('비밀번호를 변경했어요!')}catch(err){alertMsg('변경 실패: '+(err?.message||''))}finally{b.disabled=false}}
-  if(b.dataset.x==='lockNow'){setTok('');showAuthGate('잠금 상태입니다.');}
+  if(b.dataset.x==='genTok'){
+    const el=document.getElementById('newTok');
+    if(el){el.type='text';el.value=genRandomToken();el.select();alertMsg('43자 무작위 토큰을 만들었어요. 먼저 [복사]해서 안전한 곳에 저장한 뒤 [토큰 바꾸기]를 누르세요.')}
+    return;
+  }
+  if(b.dataset.x==='copyTok'){
+    const el=document.getElementById('newTok');
+    const v=(el?.value||'').trim();
+    if(!v){alertMsg('먼저 새 토큰을 입력하거나 무작위 생성해 주세요.');return}
+    try{await navigator.clipboard.writeText(v);alertMsg('새 토큰을 클립보드에 복사했어요.')}catch{el.type='text';el.select();alertMsg('입력창의 토큰을 길게 눌러 직접 복사해 주세요.')}
+    return;
+  }
+  if(b.dataset.x==='chgTok'){
+    const el=document.getElementById('newTok');
+    const next=(el?.value||'').trim();
+    if(next.length<MIN_TOKEN_LEN){alertMsg('새 토큰은 32자 이상이어야 합니다. (현재 '+next.length+'자)');return}
+    if(/\s/.test(next)){alertMsg('토큰에 공백이나 줄바꿈을 넣을 수 없습니다.');return}
+    b.disabled=true;
+    try{
+      await run('api_rotateToken',next);
+      setTok(next);
+      el.value='';el.type='password';
+      alertMsg('토큰을 변경했어요! 다른 기기에서는 새 토큰으로 다시 로그인해 주세요.');
+    }catch(err){alertMsg('토큰 변경 실패: '+(err?.message||''))}
+    finally{b.disabled=false}
+    return;
+  }
+  if(b.dataset.x==='logoutDevice'){
+    logoutDevice();
+    return;
+  }
+  if(b.dataset.x==='saveUrl'){
+    const u=(document.getElementById('cfgGasUrl')?.value||'').trim();
+    if(!isValidGasUrl(u)){alertMsg('올바른 Apps Script /exec 주소가 아닙니다.');return}
+    setUrl(u);
+    alertMsg('API 서버 주소를 저장했어요. 새 주소로 다시 동기화합니다.');
+    sync().catch(()=>{});
+    return;
+  }
   if(b.dataset.x==='saveKey'){const k=document.getElementById('gKey').value.trim();if(!k)return;b.disabled=true;try{await run('api_setKey',k);await window.gasAIRefresh();try{await run('api_ai','숫자 1만 답하라',[],false);const r2=await window.gasAIRefresh();alertMsg('키를 저장했어요. AI 분석을 쓸 수 있습니다'+(r2.model?' ('+r2.model+')':'')+'.')}catch(err){alertMsg('키는 저장했지만 확인에 실패했어요: '+(err?.message||''))}}catch(err){alertMsg('저장 실패: '+(err?.message||''))}finally{b.disabled=false;refresh()}}
   if(b.dataset.x==='delKey'){await run('api_setKey','');await window.gasAIRefresh();refresh()}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.dataset?.x!=='importZip')return;const f=t.files[0];t.value='';if(f)importZip(f)});
@@ -631,8 +760,8 @@ async function importZip(file){
     const z=await JSZip.loadAsync(file);const bj=z.file('backup.json');if(!bj)throw new Error('backup.json이 없는 ZIP이에요');const j=JSON.parse(await bj.async('string'));
     const docs={};const idMap={};
     if(Array.isArray(j.app_state))throw new Error('러버블 백업은 Claude 앱을 거쳐 가져와 주세요');
-    const fl=Object.keys(z.files).filter(n=>/^files\/site-\d+\/[^/]+$/.test(n));let i=0;
-    for(const n of fl){i++;setMsg(`첨부파일 올리는 중… ${i}/${fl.length}`);const m=/^files\/site-(\d+)\/([^_]+)_(.+)$/.exec(n);if(!m)continue;const blob=await z.file(n).async('blob');const ext=m[3].split('.').pop().toLowerCase();const type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':ext==='gif'?'image/gif':ext==='webp'?'image/webp':'image/jpeg';
+    const fl=Object.keys(z.files).filter(n=>/^files[/]site-\d+[/][^/]+$/.test(n));let i=0;
+    for(const n of fl){i++;setMsg(`첨부파일 올리는 중… ${i}/${fl.length}`);const m=/^files[/]site-(\d+)[/]([^_]+)_(.+)$/.exec(n);if(!m)continue;const blob=await z.file(n).async('blob');const ext=m[3].split('.').pop().toLowerCase();const type=ext==='pdf'?'application/pdf':ext==='png'?'image/png':ext==='gif'?'image/gif':ext==='webp'?'image/webp':'image/jpeg';
       const r=await run('api_upload',await toB64(blob),type,m[3]);idMap[m[2]]=r.id}
     for(const s of j.sites||[]){const x=JSON.parse(JSON.stringify(s));x.files=(x.files||[]).filter(f=>idMap[f.id]).map(f=>({...f,id:idMap[f.id]}));const at={};for(const [k,v] of Object.entries(x.attachText||{}))if(idMap[k])at[idMap[k]]=v;x.attachText=at;docs['sites/s'+x.no]=x}
     for(const e of j.expenses||[])docs['expenses/'+e.id]=e;
