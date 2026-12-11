@@ -26,6 +26,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--card);z-index:35;pointer-events:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -58,7 +59,7 @@ h1{font-size:clamp(28px,4vw,36px);line-height:1.1;margin:4px 0 14px;letter-spaci
 </div></header>
 
 <style>
-.bar{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}
 .sum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 @media(max-width:760px){.sum{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sum button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 4px;font-size:13px;font-weight:700;display:flex;gap:6px;justify-content:center;align-items:baseline;white-space:nowrap}
@@ -245,14 +246,14 @@ table{border-collapse:collapse;width:100%}
 #dlg>div{background:var(--card);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 #dlgMsg{white-space:pre-line;margin:0 0 16px}
 #dlg .bt{display:flex;gap:8px;justify-content:flex-end}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:95;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw}
-#topBtn{position:fixed;right:18px;bottom:80px;z-index:40;width:52px;height:52px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+#toast{position:fixed;left:50%;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));transform:translateX(-50%);z-index:95;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw}
+#topBtn{position:fixed;right:18px;bottom:calc(max(18px,calc(env(safe-area-inset-bottom) + 8px)) + 64px);z-index:40;width:52px;height:52px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 </style>
 <div id="dlg" class="hidden" role="dialog" aria-modal="true"><div><p id="dlgMsg"></p><div class="bt"><button class="btn" id="dlgNo">취소</button><button class="btn pri" id="dlgOk">확인</button></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
 <style>
 #vw{position:fixed;inset:0;z-index:80;background:#0c0e14;display:flex;flex-direction:column;color:#fff}
-#vw .vh{display:flex;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-left));border-bottom:1px solid rgba(255,255,255,.12)}
+#vw .vh{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));border-bottom:1px solid rgba(255,255,255,.12)}
 #vw .vh b{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #vw .vh button{min-width:44px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:15px;font-weight:700;padding:0 10px}
 #vw .vb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center;padding:12px}
