@@ -30,7 +30,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.wrap{max-width:1200px;margin:0 auto;padding:0 max(16px,3vw)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(12px,3vw);padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
