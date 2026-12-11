@@ -793,7 +793,7 @@ const PAL='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="c
 const NOTE_COLORS=[['#ea580c','주황'],['#b45309','갈색'],['#16a34a','초록'],['#2563eb','파랑'],['#7c3aed','보라'],['#db2777','분홍']];
 const CATS=['주유소','통행료','식대','기타'];const SUBL={주유소:'주유비',통행료:'통행료',식대:'식비',기타:'기타'};
 const ST_LABEL={done:'방문 완료',todo:'미방문',paused:'공사중지',pauseEdit:'공사중지 정보 수정',resumed:'공사 재개',finalDone:'최종완료 처리',finalUndone:'최종완료 해제',deleted:'삭제(휴지통 이동)',restored:'휴지통에서 복구'};
-const ICON={b:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5l8-3v19M12 9h8v12M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01"/></svg>',c:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',w:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',m:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',p:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',e:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',f:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>',n:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h4"/></svg>'};
+const ICON={b:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5l8-3v19M12 9h8v12M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01"/></svg>',c:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',w:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',m:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',p:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',mp:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/></svg>',e:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',f:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>',n:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h4"/></svg>'};
 
 let TODAY=kst(),CUR=TODAY.slice(0,7);
 const S={sites:new Map(),exp:new Map(),plans:new Map(),tpl:{},pad:'',ready:false};
@@ -872,7 +872,7 @@ function inlineEdit(s,f){const e=U.edit;if(!e||e.no!==s.no||e.f!==f)return null;
   if(f==='amount')return `<span class="inl"><input class="in" id="ed1" inputmode="numeric" value="${esc(s.amount||'')}" placeholder="원 단위 숫자">${sv}</span>`;
   if(f==='contractCount'||f==='guided')return `<span class="inl"><span>${f==='guided'?'지도':'계약'}</span><button class="btn sm" data-a="step" data-d="-1">−</button><input class="in" id="ed1" inputmode="numeric" style="max-width:70px;text-align:center" value="${esc(s[f]??0)}"><button class="btn sm" data-a="step" data-d="1">＋</button>${sv}</span>`;
   if(f==='note')return `<span class="inl" style="display:block"><textarea class="in" id="ed1" rows="4" placeholder="여러 줄로 입력할 수 있습니다.">${esc(s.note||'')}</textarea><span class="inl" style="margin-top:5px;justify-content:flex-end"><button class="btn sm" data-a="noteDate">날짜 넣기</button>${sv}</span></span>`;
-  const ph={site:'현장명',company:'건설회사명',address:'주소 입력',phone:'연락처 (예: 010-1234-5678)',email:'이메일 (예: name@hanmail.net)'}[f];
+  const ph={site:'현장명',company:'건설회사명',address:'주소 입력',phone:'전화번호 (예: 041-123-4567)',mobile:'핸드폰 번호 (예: 010-1234-5678)',email:'이메일 (예: name@hanmail.net)'}[f];
   return `<span class="inl"><input class="in" id="ed1" value="${esc(s[f]||'')}" placeholder="${ph}">${sv}</span>`}
 const kakao=a=>(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)?'https://m.map.kakao.com/scheme/search?q=':'https://map.kakao.com/link/search/')+encodeURIComponent(a.trim());
 const tel=v=>String(v).replace(/[^0-9+]/g,'');
@@ -895,19 +895,19 @@ function card(s){
   else if(s.paused)h+=`<div class="box"><div style="display:flex;justify-content:space-between"><b>공사중지 정보</b><button class="x" style="color:inherit;text-decoration:underline" data-a="pauseEdit" data-no="${no}">수정</button></div><div style="white-space:pre-line">사유: ${esc(s.pauseReason||'미입력')}</div><div>재개 예정일: ${esc(s.resumeDate||'미정')}</div></div>`;
   const per=`${s.start||'?'} ~ ${s.end||'?'}`;
   h+=`<div class="dl">`;
-  h+=`<div class="fl">${ICON.c}<span class="v">${inlineEdit(s,'contract')||`<span style="font-size:13px">계약일</span><button class="ed${s.contract?'':' empty'}" data-a="edit" data-no="${no}" data-f="contract">${s.contract?esc(s.contract):'없음 · 눌러서 추가'}</button>`}</span></div>`;
   h+=`<div class="fl">${ICON.b}<span class="v">${inlineEdit(s,'company')||`<button class="ed" data-a="edit" data-no="${no}" data-f="company">${esc(s.company||'-')}</button>${cpBtn(s.company||'-',no+':co')}`}</span></div>`;
   h+=`<div class="fl">${ICON.c}<span class="v">${inlineEdit(s,'period')||`<button class="ed" data-a="edit" data-no="${no}" data-f="period">${esc(per)}</button>${cpBtn(per,no+':per')}`}</span></div>`;
   const cnt=f=>inlineEdit(s,f)||`<button class="ed red" data-a="edit" data-no="${no}" data-f="${f}">${f==='guided'?'지도':'계약'} ${s[f]??0}회</button>`;
   h+=`<div class="fl">${ICON.w}<span class="v">${inlineEdit(s,'amount')||`<button class="ed" data-a="edit" data-no="${no}" data-f="amount">${amt(s.amount)}</button>${cpBtn(amt(s.amount),no+':amt')}`}<span class="red">·</span>${cnt('contractCount')}<span class="red">·</span>${cnt('guided')}</span></div>`;
-  for(const [f,ic,lab] of [['address','m','주소'],['phone','p','연락처'],['email','e','이메일']]){const v=s[f];
+  for(const [f,ic,lab] of [['address','m','주소'],['phone','p','전화번호'],['mobile','mp','핸드폰'],['email','e','이메일']]){const v=s[f];
     let x=inlineEdit(s,f);
     if(!x){x=`<button class="ed${v?'':' empty'}" data-a="edit" data-no="${no}" data-f="${f}">${v?esc(v):lab+' 없음 · 눌러서 추가'}</button>`;
       if(v){x+=cpBtn(v,no+':'+f);
         if(f==='address')x+=`<a class="lk" href="${esc(kakao(v))}" target="_blank" rel="noopener">길찾기</a>`;
-        if(f==='phone')x+=`<a class="lk" target="_top" href="tel:${esc(tel(v))}">전화</a><a class="lk" target="_top" href="sms:${esc(tel(v))}">문자</a>`;
+        if(f==='phone'||f==='mobile')x+=`<a class="lk" target="_top" href="tel:${esc(tel(v))}">전화</a><a class="lk" target="_top" href="sms:${esc(tel(v))}">문자</a>`;
         if(f==='email')x+=`<a class="lk" target="_top" href="mailto:${esc(v)}?subject=${encodeURIComponent('[기술지도] '+s.site)}&body=${encodeURIComponent('수고하세요')}">메일</a>`}}
     h+=`<div class="fl">${ICON[ic]}<span class="v">${x}</span></div>`}
+  h+=`<div class="fl">${ICON.c}<span class="v">${inlineEdit(s,'contract')||`<span style="font-size:13px">계약일</span><button class="ed${s.contract?'':' empty'}" data-a="edit" data-no="${no}" data-f="contract">${s.contract?esc(s.contract):'없음 · 눌러서 추가'}</button>${s.contract?cpBtn(s.contract,no+':con'):''}`}</span></div>`;
   const files=s.files||[];
   h+=`<div class="fl">${ICON.f}<span class="v"><button class="ed" style="text-decoration:none;font-weight:700;color:var(--ink)" data-a="files" data-no="${no}">첨부파일${files.length?` (${files.length}) ${U.files[no]?'▴':'▾'}`:''}</button>${assets?`<label class="lk" style="cursor:pointer">${U.busy['up'+no]?'올리는 중…':'＋ 파일 첨부'}<input type="file" multiple accept="image/*,.pdf" hidden data-up="${no}"></label>`:''}</span></div>`;
   if(U.files[no]&&files.length){h+=`<div class="files">`+files.map(fl=>{const img=/^image[/]/.test(fl.type);const u='/_blob/'+fl.id;const k=no+':'+fl.id;const t=U.xt[k];
@@ -929,20 +929,20 @@ const CARDL={siteName:'현장명',managementNumber:'사업장관리번호',start
 function drawList(L){
   const base={all:L.all,go:L.go,ps:L.ps,vs:L.vs,dn:L.dn,fn:L.fn,tr:L.tr}[U.f]||L.all;
   const q=U.q.trim().toLowerCase().replace(/\s+/g,'');
-  const list=q?base.filter(s=>[s.site,s.company,s.region,s.note,s.address,s.phone,s.email,s.start,s.end,...(s.files||[]).map(f=>f.name),...Object.values(s.attachText||{})].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g,'').includes(q)):base;
+  const list=q?base.filter(s=>[s.site,s.company,s.region,s.note,s.address,s.phone,s.mobile,s.email,s.contract,s.start,s.end,...(s.files||[]).map(f=>f.name),...Object.values(s.attachText||{})].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g,'').includes(q)):base;
   if(!S.ready)return '<div class="empty-list">기록을 불러오는 중…</div>';
   if(!list.length)return `<div class="empty-list">${q?'검색 결과가 없습니다.':'표시할 사업장이 없습니다.'}</div>`;
   const reg=new Map();for(const s of [...list].sort(byNo)){const r=s.region||'기타';if(!reg.has(r))reg.set(r,[]);reg.get(r).push(s)}
   return [...reg].map(([r,ss])=>{ss.sort(byStatus);return `<section class="region"><div class="rh" id="r-${esc(r)}">${PIN}<h2>${esc(r)}</h2><span class="n">${ss.length}</span><span class="s">${ss.filter(s=>s.done).length}/${ss.length} 완료</span></div><div class="grid">${ss.map(card).join('')}</div></section>`}).join('')}
 
 /* ---------- 새 현장 ---------- */
-const NF=[['site','현장명 *','text','예) ○○아파트 신축공사'],['contract','계약일','date',''],['company','회사명','text',''],['region','지역','text','예) 서천, 논산, 부여'],['amount','계약 금액 (원)','text',''],['contractCount','계약 횟수','text',''],['guided','지도 횟수','text',''],['start','시작일','date',''],['end','종료일','date',''],['address','주소','text',''],['phone','연락처','text','']];
+const NF=[['site','현장명 *','text','예) ○○아파트 신축공사'],['contract','계약일','date',''],['company','회사명','text',''],['region','지역','text','예) 서천, 논산, 부여'],['amount','계약 금액 (원)','text',''],['contractCount','계약 횟수','text',''],['guided','지도 횟수','text',''],['start','시작일','date',''],['end','종료일','date',''],['address','주소','text',''],['phone','전화번호','text','예) 041-123-4567'],['mobile','핸드폰','text','예) 010-1234-5678']];
 function drawAdd(){if(!U.showAdd){$('#addForm').innerHTML='';$('#addBtn').textContent='＋ 새 현장 추가';return}
   $('#addBtn').textContent='추가 닫기';const d=U.draft;
   $('#addForm').innerHTML=`<div class="form" id="nf"><b>새 현장 정보</b>${U.pendingDoc?`<div class="tip">문서 분석에 쓴 서류(${esc(U.pendingDoc.name)})가 이 현장의 첨부파일로 함께 저장됩니다.</div>`:''}<div class="g" style="margin-top:10px">${NF.map(([k,l,t,p])=>`<label>${l}<input class="in" data-nf="${k}" type="${t}" ${/amount|Count|guided/.test(k)?'inputmode="numeric"':''} value="${esc(d[k]||'')}" placeholder="${esc(p)}"></label>`).join('')}</div><label style="display:block;margin-top:10px;font-size:13px;color:var(--mut)">메모<textarea class="in" data-nf="note" rows="2">${esc(d.note||'')}</textarea></label><div class="inl" style="margin-top:10px"><button class="btn pri" data-a="addSite">추가</button><button class="btn" data-a="toggleAdd">취소</button></div></div>`}
 async function addSite(){const d={};document.querySelectorAll('[data-nf]').forEach(i=>d[i.dataset.nf]=i.value.trim());if(!d.site){toast('현장명을 넣어 주세요.');return}
   const no=Math.max(1000,...[...S.sites.keys()].map(n=>n+1));const num=v=>{const n=parseInt(String(v).replace(/[^0-9]/g,''),10);return isNaN(n)?null:n};
-  const s={no,contract:d.contract||null,site:d.site,company:d.company||'-',region:d.region||'기타',contractCount:num(d.contractCount)||0,guided:num(d.guided)||0,start:d.start||null,end:d.end||null,amount:num(d.amount),note:d.note||null,address:d.address||null,phone:d.phone||null,done:false,visitLog:[],history:[],files:[]};
+  const s={no,contract:d.contract||null,site:d.site,company:d.company||'-',region:d.region||'기타',contractCount:num(d.contractCount)||0,guided:num(d.guided)||0,start:d.start||null,end:d.end||null,amount:num(d.amount),note:d.note||null,address:d.address||null,phone:d.phone||null,mobile:d.mobile||null,done:false,visitLog:[],history:[],files:[]};
   const doc=U.pendingDoc;U.pendingDoc=null;U.draft={};U.showAdd=false;U.f='all';saveSite(s);draw();toast('새 현장을 추가했어요.');
   if(doc&&assets){try{const r=await assets.upload(doc,{type:doc.type||'application/pdf'});mut(no,x=>{(x.files=x.files||[]).unshift({id:r.id,name:doc.name,type:r.contentType,size:r.sizeBytes,at:new Date().toISOString()})})}catch(e){toast('서류 첨부 실패: '+(e?.code||''))}}
   setTimeout(()=>flash(no),150)}
@@ -1582,6 +1582,7 @@ function buildVoiceContext(){
     end:s.end||null,
     amount:s.amount||null,
     phone:s.phone||null,
+    mobile:s.mobile||null,
     address:s.address||null,
     pauseReason:s.pauseReason||null,
     resumeDate:s.resumeDate||null,
@@ -1749,7 +1750,7 @@ async function applyVoiceActions(actions){
       recordSiteSnap(sn,no);mutated=true;
       const f=a.fields;
       mut(no,s=>{
-        for(const k of ['site','company','region','contract','start','end','address','phone','email']){
+        for(const k of ['site','company','region','contract','start','end','address','phone','mobile','email']){
           if(f[k]!==undefined)s[k]=f[k]===null||f[k]===''?null:String(f[k]).trim();
         }
         if(f.amount!==undefined){const n=parseInt(String(f.amount).replace(/[^0-9]/g,''),10);s.amount=isNaN(n)?null:n}
@@ -1766,7 +1767,7 @@ async function applyVoiceActions(actions){
       const no=Math.max(1000,...[...S.sites.keys()].map(n=>n+1));
       const num=v=>{if(v==null||v==='')return null;const n=parseInt(String(v).replace(/[^0-9]/g,''),10);return isNaN(n)?null:n};
       recordSiteSnap(sn,no);mutated=true;
-      const ns={no,contract:a.contract||TODAY,site:name,company:a.company||'-',region:a.region||'기타',contractCount:num(a.contractCount)||0,guided:num(a.guided)||0,start:a.start||null,end:a.end||null,amount:num(a.amount),note:a.note||null,address:a.address||null,phone:a.phone||null,done:false,visitLog:[],history:[],files:[]};
+      const ns={no,contract:a.contract||TODAY,site:name,company:a.company||'-',region:a.region||'기타',contractCount:num(a.contractCount)||0,guided:num(a.guided)||0,start:a.start||null,end:a.end||null,amount:num(a.amount),note:a.note||null,address:a.address||null,phone:a.phone||null,mobile:a.mobile||null,done:false,visitLog:[],history:[],files:[]};
       saveSite(ns);draw();
       logs.push(`새 현장 추가: [${name}] (${ns.region})`);
     }else if(t==='deleteSite'){
@@ -1899,8 +1900,8 @@ async function vcRunAi(userText,audioBlob){
   - 방문 슬롯(1~4회차) 체크/해제: {"type":"setSlot","no":현장번호,"slot":1~4,"on":true또는false}
   - 공사중지 지정/해제: {"type":"setPause","no":현장번호,"paused":true또는false,"reason":"중지사유","resumeDate":"YYYY-MM-DD또는빈문자열"}
   - 최종완료 처리/해제: {"type":"setFinalDone","no":현장번호,"finalDone":true또는false}
-  - 현장 정보/메모 수정: {"type":"updateSite","no":현장번호,"appendNote":기존메모뒤에추가면true덮어쓰기면false,"fields":{"note":..,"phone":..,"address":..,"company":..,"region":..,"amount":..,"contractCount":..,"guided":..,"start":..,"end":..}}
-  - 새 현장 등록: {"type":"addSite","site":"현장명","company":"시공사","region":"지역","contractCount":숫자,"amount":숫자,"start":"YYYY-MM-DD","end":"YYYY-MM-DD","address":"주소","phone":"연락처","note":"메모"}
+  - 현장 정보/메모 수정: {"type":"updateSite","no":현장번호,"appendNote":기존메모뒤에추가면true덮어쓰기면false,"fields":{"note":..,"phone":..,"mobile":..,"contract":..,"address":..,"company":..,"region":..,"amount":..,"contractCount":..,"guided":..,"start":..,"end":..}}
+  - 새 현장 등록: {"type":"addSite","site":"현장명","company":"시공사","region":"지역","contractCount":숫자,"amount":숫자,"start":"YYYY-MM-DD","end":"YYYY-MM-DD","address":"주소","phone":"전화번호","mobile":"핸드폰","note":"메모"}
   - 현장 휴지통 이동/복구: {"type":"deleteSite","no":현장번호} 또는 {"type":"restoreSite","no":현장번호}
   - 경비 추가: {"type":"addExpense","date":"YYYY-MM-DD","category":"주유소|통행료|식대|기타","store":"가맹점명","amount":정수원,"note":"비고"} (예: 8천원 -> 8000, 5만원 -> 50000)
   - 경비 삭제: {"type":"deleteExpense","id":"경비id"}
