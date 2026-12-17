@@ -144,6 +144,10 @@ textarea,.in{width:100%;border:1px solid var(--line);border-radius:10px;backgrou
 .bd.sky{background:var(--skyb);color:var(--sky)}.bd.emr{background:var(--emrb);color:var(--emr)}.bd.vio{background:var(--viob);color:var(--vio)}
 .big{margin-top:10px;width:100%;border:0;border-radius:99px;padding:10px;font-weight:800;font-size:14px;color:#fff;background:#e08a0b}
 .big.on{background:#10a36e}
+/* 길게 눌러야 작동하는 버튼(완료·중지·공사중) */
+.card [data-a=final],.card [data-a=pause],.card [data-a=done]{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.card [data-a].lp::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:lpfill .55s linear forwards;pointer-events:none}
+@keyframes lpfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .slots{margin-top:9px}
 .slots .l{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
 .slots .l b{color:var(--emr)}
@@ -1145,6 +1149,23 @@ function draw(){pendingDraw=false;const L=lists();drawTop(L);drawAdd();
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingDraw&&!busyInput()&&!U.edit&&!U.adding&&U.pause==null)draw()},50));
 
 /* ---------- 클릭 ---------- */
+/* ---------- 길게 누르기: 완료·중지·공사중 버튼은 0.55초 눌러야 작동 (스크롤 중 실수 터치 방지) ---------- */
+const LP_SEL='.card [data-a="final"],.card [data-a="pause"],.card [data-a="done"]',LP_MS=550;
+let lp=null,lpOK=null,lpType='',lpTip=0,lpDone=0;
+const lpEnd=()=>{if(!lp)return;clearTimeout(lp.t);lp.el.classList.remove('lp');lp=null};
+document.addEventListener('pointerdown',e=>{lpType=e.pointerType||'';const el=e.target.closest(LP_SEL);if(!el||lpType==='mouse')return;lpEnd();
+  lp={el,x:e.clientX,y:e.clientY,a:el.dataset.a,no:el.dataset.no};el.classList.add('lp');
+  lp.t=setTimeout(()=>{const c=lp;if(!c)return;c.el.classList.remove('lp');lp=null;
+    const tgt=c.el.isConnected?c.el:document.querySelector(`.card [data-a="${c.a}"][data-no="${c.no}"]`);if(!tgt)return;
+    try{navigator.vibrate?.(30)}catch{}lpOK=tgt;lpDone=Date.now();tgt.click();lpOK=null},LP_MS)},{passive:true});
+document.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10)lpEnd()},{passive:true});
+['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,lpEnd,{passive:true}));
+addEventListener('scroll',lpEnd,{passive:true});
+document.addEventListener('contextmenu',e=>{if(e.target.closest(LP_SEL))e.preventDefault()});
+addEventListener('click',e=>{const el=e.target.closest?.(LP_SEL);if(!el)return;
+  if(lpOK===el||lpType==='mouse'||e.detail===0)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(Date.now()-lpDone>1500&&Date.now()-lpTip>2500){lpTip=Date.now();toast('실수 방지: 버튼을 길게 누르면 바뀌어요.',1800)}},true);
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||(b.tagName==='INPUT'&&b.type!=='button'))return;
   const a=b.dataset.a,no=b.dataset.no!=null?+b.dataset.no:null;
   switch(a){
