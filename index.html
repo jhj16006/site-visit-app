@@ -2030,7 +2030,7 @@ async function appIcon(){const img=new Image();img.src='data:image/svg+xml;chars
   const cl=window.claude;if(!cl?.use){setSync('off','Claude 안에서 열어 주세요');S.ready=true;draw();return}
   const [d,a,sm,dl,dk]=await Promise.all(['db','assets','sample','downloads','desktop'].map(n=>cl.use(n).catch(()=>null)));
   db=d;assets=a;sample=sm;downloads=dl;desktop=dk;
-  if(sample){const lim=await sample.limits().catch(()=>null);canImg=!!lim?.images}
+  if(sample)sample.limits().then(lim=>{canImg=!!lim?.images}).catch(()=>{});
   if(desktop?.app?.dock)appIcon().then(u=>desktop.app.dock.setIcon(u)).catch(()=>{});
   if(!db){setSync('off','저장소에 연결할 수 없어요 · claude.ai에 로그인해 주세요');S.ready=true;draw();return}
   const to=setTimeout(()=>{if(!S.ready){setSync('err','연결이 느려요 · 잠시만요');}},10000);
