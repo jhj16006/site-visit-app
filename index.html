@@ -627,10 +627,16 @@ new MutationObserver(hyd).observe(document.documentElement,{childList:true,subtr
 
 /* 저장소 */
 let st={ver:-1,docs:{}};const subs=new Set();
+/* 휴대폰 복사본(캐시): 앱을 열면 지난 기록을 바로 보여주고, 서버 최신본을 받으면 교체 */
+const K_CACHE='spv:data_cache_v1';let fresh=false,cacheStr={},cT=0;
+try{const c=JSON.parse(localStorage.getItem(K_CACHE)||'null');if(c&&c.docs&&typeof c.ver==='number'&&(isNativeGas||getTok())){st={ver:c.ver,docs:c.docs};for(const k in c.docs)cacheStr[k]=JSON.stringify(c.docs[k])}}catch{}
+const hasCache=Object.keys(st.docs).length>0;
+const saveCache=()=>{clearTimeout(cT);cT=setTimeout(()=>{if(!fresh)return;try{localStorage.setItem(K_CACHE,JSON.stringify(st))}catch{try{localStorage.removeItem(K_CACHE)}catch{}}},400)};
+const clearCache=()=>{clearTimeout(cT);try{localStorage.removeItem(K_CACHE)}catch{}};
 const emit=()=>{for(const f of subs){try{f()}catch(e){console.error(e)}}};
-const take=r=>{if(r&&r.docs){st={ver:r.ver,docs:r.docs};emit()}else if(r&&typeof r.ver==='number')st.ver=r.ver};
+const take=r=>{if(r&&r.docs){st={ver:r.ver,docs:r.docs};emit()}else if(r&&typeof r.ver==='number')st.ver=r.ver;saveCache()};
 let syncing=null;
-function sync(){if(syncing)return syncing;syncing=run('api_sync',st.ver).then(take).finally(()=>{syncing=null});return syncing}
+function sync(){if(syncing)return syncing;syncing=run('api_sync',st.ver).then(r=>{const was=fresh;fresh=true;take(r);if(!was&&!(r&&r.docs))emit()}).finally(()=>{syncing=null});return syncing}
 const ready=(async()=>{if(!isNativeGas&&(!getTok()||!getUrl()))await showAuthGate('');return sync().catch(()=>{})})();
 setInterval(()=>{if(!document.hidden&&(isNativeGas||(getTok()&&getUrl())))sync().catch(()=>{})},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(isNativeGas||(getTok()&&getUrl())))sync().catch(()=>{})});
@@ -638,6 +644,7 @@ window.gasSync=()=>sync();
 
 function logoutDevice(){
   setTok('');
+  clearCache();cacheStr={};fresh=false;
   st={ver:-1,docs:{}};
   emit();
   for(const u of urls.values()){try{URL.revokeObjectURL(u)}catch{}}
@@ -648,15 +655,17 @@ function logoutDevice(){
   showAuthGate('이 기기에서 로그아웃되었습니다. 계속하려면 비밀 토큰을 입력해 주세요.');
 }
 
-const snap=p=>({id:p.split('/').pop(),exists:Object.prototype.hasOwnProperty.call(st.docs,p),data:()=>st.docs[p],metadata:{fromCache:false,hasPendingWrites:false}});
+const snap=p=>({id:p.split('/').pop(),exists:Object.prototype.hasOwnProperty.call(st.docs,p),data:()=>st.docs[p],metadata:{fromCache:!fresh,hasPendingWrites:false}});
+/* 최신본 확인 전 저장: 서버 기록이 복사본과 같을 때만 저장(다른 기기에서 바뀌었으면 막음) */
+const guard=async p=>{if(fresh)return;try{await sync()}catch{}if(!fresh)throw{code:'not_synced',message:'최신 기록 확인 전'};if(JSON.stringify(st.docs[p])!==cacheStr[p]){setTimeout(emit,0);throw{code:'conflict',message:'다른 기기에서 바뀐 기록'}}};
 const db={
-  collection(c){return{onSnapshot(next){const f=()=>{const docs=Object.keys(st.docs).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).sort().map(snap);next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]})};subs.add(f);ready.then(f);return()=>subs.delete(f)}}},
+  collection(c){return{onSnapshot(next){const f=()=>{const docs=Object.keys(st.docs).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).sort().map(snap);next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:!fresh,hasPendingWrites:false},docChanges:()=>[]})};subs.add(f);if(hasCache)setTimeout(f,0);ready.then(f);return()=>subs.delete(f)}}},
   doc(p){return{id:p.split('/').pop(),path:p,
     get:async()=>{await ready;return snap(p)},
-    set:async d=>{const j=JSON.stringify(d);st.docs[p]=JSON.parse(j);take(await run('api_set',p,j,st.ver))},
-    update:async d=>{const cur=st.docs[p];if(!cur)throw{code:'invalid_argument'};const n={...cur,...d};const j=JSON.stringify(n);st.docs[p]=JSON.parse(j);take(await run('api_set',p,j,st.ver))},
-    delete:async()=>{delete st.docs[p];take(await run('api_del',p,st.ver))},
-    onSnapshot(next){const f=()=>next(snap(p));subs.add(f);ready.then(f);return()=>subs.delete(f)}}}};
+    set:async d=>{await guard(p);const j=JSON.stringify(d);st.docs[p]=JSON.parse(j);take(await run('api_set',p,j,st.ver))},
+    update:async d=>{await guard(p);const cur=st.docs[p];if(!cur)throw{code:'invalid_argument'};const n={...cur,...d};const j=JSON.stringify(n);st.docs[p]=JSON.parse(j);take(await run('api_set',p,j,st.ver))},
+    delete:async()=>{await guard(p);delete st.docs[p];take(await run('api_del',p,st.ver))},
+    onSnapshot(next){const f=()=>next(snap(p));subs.add(f);if(hasCache)setTimeout(f,0);ready.then(f);return()=>subs.delete(f)}}}};
 
 /* 파일 올리기 */
 const assets={
@@ -835,7 +844,7 @@ const W=new Map();
 async function put(path,get){let w=W.get(path);if(!w){w={busy:false,again:false};W.set(path,w)}if(w.busy){w.again=true;return}if(!db){setSync('off');return}
   w.busy=true;setSync('saving');
   try{do{w.again=false;const d=get();for(let i=0;;i++){try{if(d==null)await db.doc(path).delete();else await db.doc(path).set(d);break}catch(e){if(e?.code==='unavailable'&&i<1){await new Promise(r=>setTimeout(r,800+Math.random()*700));continue}throw e}}}while(w.again);setSync('ok')}
-  catch(e){setSync('err');toast('저장하지 못했어요 ('+(e?.code||'오류')+'). 잠시 후 다시 해 주세요.',4000)}
+  catch(e){setSync('err');toast(e?.code==='conflict'?'다른 기기에서 먼저 바뀐 기록이라 저장하지 않았어요. 최신 내용을 확인하고 다시 해 주세요.':e?.code==='not_synced'?'최신 기록을 아직 받지 못해 저장하지 않았어요. 연결을 확인하고 다시 해 주세요.':'저장하지 못했어요 ('+(e?.code||'오류')+'). 잠시 후 다시 해 주세요.',5000)}
   finally{w.busy=false}}
 function saveSite(s){S.sites.set(s.no,s);put('sites/s'+s.no,()=>{const x=S.sites.get(s.no);return x?clone(x):null})}
 function mut(no,fn){const cur=S.sites.get(no);if(!cur)return;const s=clone(cur);const before=!!s.done;fn(s);if(!!s.done!==before)(s.history=s.history||[]).push({at:new Date().toISOString(),status:s.done?'done':'todo'});saveSite(s);draw()}
@@ -2036,7 +2045,7 @@ async function appIcon(){const img=new Image();img.src='data:image/svg+xml;chars
     catch(e){migrating=false;migChecked=false;setSync('err','기록 옮기기 실패 · 새로고침해 주세요')}};
   db.collection('sites').onSnapshot(snap=>{const m=new Map();for(const doc of snap.docs){const x=doc.data();if(x&&x.no!=null)m.set(+x.no,clone(x))}
       for(const [p,w] of W)if(w.busy&&p.startsWith('sites/')){const no=+p.slice(7);const loc=S.sites.get(no);if(loc)m.set(no,loc);else m.delete(no)}
-      S.sites=m;if(!snap.metadata.fromCache){clearTimeout(to);S.ready=true;if(!migrating&&[...W.values()].every(w=>!w.busy))setSync('ok')}else if(!S.ready&&m.size)S.ready=true;
+      S.sites=m;if(!snap.metadata.fromCache){clearTimeout(to);S.ready=true;if(!migrating&&[...W.values()].every(w=>!w.busy))setSync('ok')}else if(!S.ready&&m.size){S.ready=true;setSync('saving','최신 기록 확인 중…')}
       if(first&&S.ready){first=false;draw();const y=LS.get('scroll',0);if(y&&!PANEL.has(U.f))restoreScroll(y);else scrollReady=true}else softDraw()},
     e=>{clearTimeout(to);S.ready=true;setSync('err','연결 끊김 · 새로고침해 주세요');draw()});
   db.collection('expenses').onSnapshot(snap=>{const m=new Map();for(const doc of snap.docs){const x=doc.data();if(x)m.set(doc.id,clone({...x,id:doc.id}))}for(const [p,w] of W)if(w.busy&&p.startsWith('expenses/')){const id=p.slice(9);const loc=S.exp.get(id);if(loc)m.set(id,loc);else m.delete(id)}S.exp=m;if(U.f==='exp')softDraw()},()=>{});
