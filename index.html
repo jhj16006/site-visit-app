@@ -797,7 +797,7 @@ const ICON={b:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 
 let TODAY=kst(),CUR=TODAY.slice(0,7);
 const S={sites:new Map(),exp:new Map(),plans:new Map(),tpl:{},pad:'',ready:false};
-const U={calMode:LS.get('calMode','act'),planPick:null,xlMsg:{},f:LS.get('filter','all'),q:'',vm:LS.get('vm',null),edit:null,adding:null,pause:null,color:null,exp:{},files:{},copied:null,showAdd:false,draft:{},months:LS.get('months',{}),xt:{},busy:{},doc:null,pendingDoc:null};
+const U={calMode:LS.get('calMode','act'),planPick:null,xlMsg:{},f:LS.get('filter','all'),q:'',vm:LS.get('vm',null),edit:null,adding:null,pause:null,color:null,exp:LS.get('exp',{}),files:{},copied:null,showAdd:false,draft:{},months:LS.get('months',{}),xt:{},busy:{},doc:null,pendingDoc:null};
 let db=null,assets=null,sample=null,downloads=null,desktop=null,canImg=false;
 const mon=k=>U.months[k]||CUR;
 
@@ -874,7 +874,8 @@ function inlineEdit(s,f){const e=U.edit;if(!e||e.no!==s.no||e.f!==f)return null;
   if(f==='note')return `<span class="inl" style="display:block"><textarea class="in" id="ed1" rows="4" placeholder="여러 줄로 입력할 수 있습니다.">${esc(s.note||'')}</textarea><span class="inl" style="margin-top:5px;justify-content:flex-end"><button class="btn sm" data-a="noteDate">날짜 넣기</button>${sv}</span></span>`;
   const ph={site:'현장명',company:'건설회사명',address:'주소 입력',phone:'전화번호 (예: 041-123-4567)',mobile:'핸드폰 번호 (예: 010-1234-5678)',email:'이메일 (예: name@hanmail.net)'}[f];
   return `<span class="inl"><input class="in" id="ed1" value="${esc(s[f]||'')}" placeholder="${ph}">${sv}</span>`}
-const kakao=a=>(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)?'https://m.map.kakao.com/scheme/search?q=':'https://map.kakao.com/link/search/')+encodeURIComponent(a.trim());
+const isMob=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+const kakao=a=>(isMob?'kakaomap://search?q=':'https://map.kakao.com/link/search/')+encodeURIComponent(a.trim());
 const tel=v=>String(v).replace(/[^0-9+]/g,'');
 function card(s){
   const no=s.no,cls=s.finalDone?'fn':s.paused?'ps':s.done?'dn':'';
@@ -903,7 +904,7 @@ function card(s){
     let x=inlineEdit(s,f);
     if(!x){x=`<button class="ed${v?'':' empty'}" data-a="edit" data-no="${no}" data-f="${f}">${v?esc(v):lab+' 없음 · 눌러서 추가'}</button>`;
       if(v){x+=cpBtn(v,no+':'+f);
-        if(f==='address')x+=`<a class="lk" href="${esc(kakao(v))}" target="_blank" rel="noopener">길찾기</a>`;
+        if(f==='address')x+=`<a class="lk" href="${esc(kakao(v))}"${isMob?'':' target="_blank" rel="noopener"'}>길찾기</a>`;
         if(f==='phone'||f==='mobile')x+=`<a class="lk" target="_top" href="tel:${esc(tel(v))}">전화</a><a class="lk" target="_top" href="sms:${esc(tel(v))}">문자</a>`;
         if(f==='email')x+=`<a class="lk" target="_top" href="mailto:${esc(v)}?subject=${encodeURIComponent('[기술지도] '+s.site)}&body=${encodeURIComponent('수고하세요')}">메일</a>`}}
     h+=`<div class="fl">${ICON[ic]}<span class="v">${x}</span></div>`}
@@ -1168,8 +1169,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
     mut(no,x=>{x.visitLog=x.visitLog.filter((_,j)=>j!==i);x.guided=Math.max(0,(x.guided||0)-1);const k=v.date.slice(0,7);const sm=x.slotMonths=x.slotMonths||{};const sl=[...(sm[k]||[])];const j=sl.lastIndexOf(true);if(j>=0){sl[j]=false;sm[k]=sl}});break}
   case 'undo':{const s=S.sites.get(no);const v=(s.visitLog||[]).at(-1);if(!v||!await ask(`마지막 방문 기록(${v.date})을 취소할까요?\n지도 횟수도 1회 줄어듭니다.`,'취소하기'))break;
     mut(no,x=>{x.visitLog=x.visitLog.slice(0,-1);x.guided=Math.max(0,(x.guided||0)-1);const sm=x.slotMonths=x.slotMonths||{};const sl=[...(sm[CUR]||[])];const j=sl.lastIndexOf(true);if(j>=0){sl[j]=false;sm[CUR]=sl}});break}
-  case 'expand':U.exp[no]=true;draw();break;
-  case 'collapse':U.exp[no]=false;draw();break;
+  case 'expand':U.exp[no]=true;LS.set('exp',U.exp);draw();break;
+  case 'collapse':U.exp[no]=false;LS.set('exp',U.exp);draw();break;
   case 'files':U.files[no]=!U.files[no];draw();break;
   case 'dlf':{const f=(S.sites.get(no).files||[]).find(x=>x.id===b.dataset.id);try{const r=await fetch('/_blob/'+f.id);if(!r.ok)throw 0;await save(f.name,await r.blob())}catch{toast('파일을 가져오지 못했어요.')}break}
   case 'rmf':{const f=(S.sites.get(no).files||[]).find(x=>x.id===b.dataset.id);if(!f||!await ask(`"${f.name}" 파일을 삭제할까요?\n되돌릴 수 없습니다.`,'삭제'))break;
@@ -2003,7 +2004,12 @@ let qT=0;$('#q').addEventListener('input',e=>{$('#qx').classList.toggle('hidden'
 $('#qx').onclick=()=>{$('#q').value='';U.q='';$('#qx').classList.add('hidden');draw()};
 addEventListener('scroll',()=>$('#topBtn').classList.toggle('hidden',scrollY<400),{passive:true});
 $('#topBtn').onclick=()=>scrollTo({top:0,behavior:'smooth'});
-addEventListener('pagehide',()=>LS.set('scroll',scrollY));
+/* 화면 위치 기억: 앱을 닫았다 다시 열어도 보던 위치에서 시작 */
+let scrollReady=false,scrollT=0;const saveScroll=()=>{if(scrollReady)LS.set('scroll',scrollY)};
+addEventListener('scroll',()=>{clearTimeout(scrollT);scrollT=setTimeout(saveScroll,250)},{passive:true});
+addEventListener('pagehide',saveScroll);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveScroll()});
+function restoreScroll(y){let n=0;const go=()=>{scrollTo(0,y);if(Math.abs(scrollY-y)>40&&++n<12)setTimeout(go,150);else scrollReady=true};requestAnimationFrame(go)}
+setTimeout(()=>{scrollReady=true},8000);
 setInterval(()=>{const t=kst();if(t!==TODAY){TODAY=t;CUR=t.slice(0,7);$('#today').textContent=new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'short'});softDraw()}},60000);
 $('#today').textContent=new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'short'});
 draw();
@@ -2031,7 +2037,7 @@ async function appIcon(){const img=new Image();img.src='data:image/svg+xml;chars
   db.collection('sites').onSnapshot(snap=>{const m=new Map();for(const doc of snap.docs){const x=doc.data();if(x&&x.no!=null)m.set(+x.no,clone(x))}
       for(const [p,w] of W)if(w.busy&&p.startsWith('sites/')){const no=+p.slice(7);const loc=S.sites.get(no);if(loc)m.set(no,loc);else m.delete(no)}
       S.sites=m;if(!snap.metadata.fromCache){clearTimeout(to);S.ready=true;if(!migrating&&[...W.values()].every(w=>!w.busy))setSync('ok')}else if(!S.ready&&m.size)S.ready=true;
-      if(first&&S.ready){first=false;draw();const y=LS.get('scroll',0);if(y&&!PANEL.has(U.f))requestAnimationFrame(()=>scrollTo(0,y))}else softDraw()},
+      if(first&&S.ready){first=false;draw();const y=LS.get('scroll',0);if(y&&!PANEL.has(U.f))restoreScroll(y);else scrollReady=true}else softDraw()},
     e=>{clearTimeout(to);S.ready=true;setSync('err','연결 끊김 · 새로고침해 주세요');draw()});
   db.collection('expenses').onSnapshot(snap=>{const m=new Map();for(const doc of snap.docs){const x=doc.data();if(x)m.set(doc.id,clone({...x,id:doc.id}))}for(const [p,w] of W)if(w.busy&&p.startsWith('expenses/')){const id=p.slice(9);const loc=S.exp.get(id);if(loc)m.set(id,loc);else m.delete(id)}S.exp=m;if(U.f==='exp')softDraw()},()=>{});
   db.collection('plans').onSnapshot(snap=>{const m=new Map();for(const doc of snap.docs){const x=doc.data();if(x)m.set(doc.id,clone(x))}for(const [p,w] of W)if(w.busy&&p.startsWith('plans/')){const id=p.slice(6);const loc=S.plans.get(id);if(loc)m.set(id,loc)}S.plans=m;if(U.f==='cal')softDraw()},()=>{});
